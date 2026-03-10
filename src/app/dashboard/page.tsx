@@ -71,11 +71,6 @@ export default function DashboardPage() {
     setPanelOpen(true)
   }
 
-  const handleRowClick = (tool: Tool) => {
-    setSelectedTool(tool)
-    setPanelOpen(true)
-  }
-
   const handleSave = (updated: Tool) => {
     setTools((prev) => {
       const idx = prev.findIndex((t) => t.id === updated.id)
