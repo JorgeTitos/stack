@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -12,7 +13,10 @@ import {
   User,
   Building2,
 } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
 import { Company } from '@/types'
+
+const FREE_LIMIT = 5
 
 type SidebarProps = {
   company: Company | null
@@ -35,6 +39,16 @@ const settingsNav = [
 export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
   const pathname = usePathname()
   const isSettingsPath = pathname === '/settings' || pathname === '/company'
+  const [toolCount, setToolCount] = useState(0)
+
+  useEffect(() => {
+    if (!company?.id) return
+    supabase
+      .from('tools')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', company.id)
+      .then(({ count }) => setToolCount(count ?? 0))
+  }, [company?.id])
 
   const renderLink = (
     href: string,
@@ -46,7 +60,7 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
       <Link
         key={href}
         href={href}
-        className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
           isActive
             ? 'bg-[#F8F7F4] text-[#0C0C0A] font-medium'
             : 'text-gray-500 hover:bg-[#F8F7F4] hover:text-[#0C0C0A]'
@@ -57,6 +71,9 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
       </Link>
     )
   }
+
+  const atLimit = toolCount >= FREE_LIMIT
+  const progressPct = Math.min((toolCount / FREE_LIMIT) * 100, 100)
 
   return (
     <>
@@ -69,37 +86,58 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
           </span>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 flex flex-col gap-0.5 overflow-y-auto">
+        {/* Main navigation */}
+        <nav className="flex-1 px-3 py-5 flex flex-col gap-1 overflow-y-auto">
           {mainNav.map(({ href, label, icon: Icon }) => renderLink(href, label, Icon))}
-
-          <div className="my-2 border-t border-gray-100" />
-
-          {/* Configuración — single entry leading to settings sub-nav */}
-          {renderLink('/settings', 'Configuración', Settings)}
         </nav>
 
-        {/* Plan badge + upgrade */}
-        <div className="px-3 py-4 border-t border-gray-100 flex flex-col gap-2">
-          <div className="px-3">
-            <span
-              className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                company?.plan === 'pro'
-                  ? 'bg-[#F05A28] text-white'
-                  : 'bg-gray-100 text-gray-500'
-              }`}
-            >
-              {company?.plan === 'pro' ? 'PRO' : 'FREE'}
-            </span>
+        {/* Bottom section */}
+        <div className="px-3 pb-5 flex flex-col gap-1">
+          {/* Configuración */}
+          {renderLink('/settings', 'Configuración', Settings)}
+
+          {/* Plan section */}
+          <div className="mt-3 border-t border-gray-100 pt-4 flex flex-col gap-3">
+            {/* Progress bar — only on FREE plan */}
+            {company?.plan !== 'pro' && (
+              <div className="px-1 flex flex-col gap-1.5">
+                <p className="text-xs text-gray-500">
+                  {atLimit
+                    ? 'Has alcanzado el límite del plan free'
+                    : `${toolCount}/${FREE_LIMIT} herramientas`}
+                </p>
+                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${progressPct}%`, backgroundColor: '#F05A28' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Badge */}
+            <div className="px-1">
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                  company?.plan === 'pro'
+                    ? 'bg-[#F05A28] text-white'
+                    : 'bg-gray-100 text-gray-500'
+                }`}
+              >
+                {company?.plan === 'pro' ? 'PRO' : 'FREE'}
+              </span>
+            </div>
+
+            {/* Upgrade button */}
+            {company?.plan !== 'pro' && (
+              <button
+                onClick={onUpgradeClick}
+                className="px-3 py-2 bg-[#F05A28] text-white text-sm font-medium rounded-lg hover:bg-[#d94e20] transition-colors"
+              >
+                Upgrade a Pro
+              </button>
+            )}
           </div>
-          {company?.plan !== 'pro' && (
-            <button
-              onClick={onUpgradeClick}
-              className="mx-3 px-3 py-2 bg-[#F05A28] text-white text-sm font-medium rounded-lg hover:bg-[#d94e20] transition-colors"
-            >
-              Upgrade a Pro
-            </button>
-          )}
         </div>
       </aside>
 
@@ -114,7 +152,7 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
               Configuración
             </h2>
           </div>
-          <nav className="flex-1 px-3 py-4 flex flex-col gap-0.5">
+          <nav className="flex-1 px-3 py-4 flex flex-col gap-1">
             {settingsNav.map(({ href, label, icon: Icon }) => renderLink(href, label, Icon))}
           </nav>
         </aside>
