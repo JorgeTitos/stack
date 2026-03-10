@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  const protectedRoutes = ['/dashboard', '/insights', '/resumen', '/analytics', '/settings', '/company', '/onboarding']
+  const protectedRoutes = ['/dashboard', '/stack', '/insights', '/resumen', '/analytics', '/settings', '/company', '/onboarding']
   const isProtectedRoute = protectedRoutes.some((r) => pathname.startsWith(r))
 
   if (isProtectedRoute && !user) {

@@ -4,13 +4,12 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
+import { Plus, CreditCard, Calendar, LayoutGrid, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company, Tool } from '@/types'
 import { calculateMetrics, formatCurrency } from '@/lib/utils'
 import Sidebar from '@/components/layout/Sidebar'
 import MetricCard from '@/components/ui/MetricCard'
-import ToolTable from '@/components/tools/ToolTable'
 import ToolPanel from '@/components/tools/ToolPanel'
 import UpgradeModal from '@/components/modals/UpgradeModal'
 import SpendChart from '@/components/dashboard/SpendChart'
@@ -25,7 +24,9 @@ export default function DashboardPage() {
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
+  useEffect(() => { setMounted(true) }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadData() }, [])
 
@@ -93,6 +94,8 @@ export default function DashboardPage() {
     setPanelOpen(false)
   }
 
+  if (!mounted) return null
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8F7F4]">
@@ -102,6 +105,50 @@ export default function DashboardPage() {
   }
 
   const metrics = calculateMetrics(tools)
+
+  // Build real monthly trend data from tool created_at dates
+  const earliestTool = tools.reduce<string | null>(
+    (min, t) => (min === null || t.created_at < min ? t.created_at : min),
+    null,
+  )
+  const startDate = company?.created_at ?? earliestTool
+
+  const spendTrend: number[] = []
+  const appsTrend: number[]  = []
+  const seatsTrend: number[] = []
+  let monthCount = 0
+
+  if (startDate) {
+    const start = new Date(startDate)
+    const now = new Date()
+    let year = start.getFullYear()
+    let month = start.getMonth()
+
+    while (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth())) {
+      const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999)
+      let s = 0, a = 0, seats = 0
+      for (const t of tools) {
+        if (new Date(t.created_at) <= endOfMonth) {
+          s += Number(t.monthly_cost)
+          a++
+          seats += Number(t.total_licenses)
+        }
+      }
+      spendTrend.push(Math.round(s * 100) / 100)
+      appsTrend.push(a)
+      seatsTrend.push(seats)
+      monthCount++
+      month++
+      if (month > 11) { month = 0; year++ }
+    }
+  }
+
+  const annualTrend = spendTrend.map((v) => Math.round(v * 12 * 100) / 100)
+
+  const trendContext =
+    monthCount === 0 ? 'Sin datos aún'
+    : monthCount === 1 ? 'Este mes'
+    : `Últimos ${monthCount} meses`
 
   return (
     <div className="flex min-h-screen bg-[#F8F7F4]">
@@ -132,38 +179,39 @@ export default function DashboardPage() {
         <div className="grid grid-cols-4 gap-4 mb-6">
           <MetricCard
             label="Gasto mensual"
+            context={trendContext}
             value={formatCurrency(metrics.monthlySpend)}
-            sub="/mes"
+            icon={<CreditCard size={16} />}
+            trend={spendTrend}
           />
           <MetricCard
             label="Gasto anual"
+            context="Proyección actual"
             value={formatCurrency(metrics.annualSpend)}
-            sub="/año"
+            icon={<Calendar size={16} />}
+            trend={annualTrend}
           />
           <MetricCard
             label="Apps activas"
+            context={trendContext}
             value={`${metrics.activeApps}`}
-            sub={metrics.activeApps === 1 ? 'herramienta' : 'herramientas'}
+            icon={<LayoutGrid size={16} />}
+            trend={appsTrend}
           />
           <MetricCard
             label="Asientos totales"
+            context={trendContext}
             value={`${metrics.totalSeats}`}
-            sub={metrics.totalSeats === 1 ? 'asiento' : 'asientos'}
+            icon={<Users size={16} />}
+            trend={seatsTrend}
           />
         </div>
 
         {/* Spend chart */}
         <div className="mb-6">
-          <SpendChart tools={tools} />
+          <SpendChart tools={tools} companyCreatedAt={company?.created_at} />
         </div>
 
-        {/* Stack table */}
-        <div>
-          <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-            Tu Stack
-          </h2>
-          <ToolTable tools={tools} onRowClick={handleRowClick} />
-        </div>
       </main>
 
       {panelOpen && company && (

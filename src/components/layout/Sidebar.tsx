@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard,
+  Layers,
   Lightbulb,
   CalendarDays,
   TrendingUp,
@@ -20,6 +21,7 @@ type SidebarProps = {
 
 const mainNav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/stack', label: 'Stack', icon: Layers },
   { href: '/insights', label: 'Insights', icon: Lightbulb },
   { href: '/resumen', label: 'Resumen mensual', icon: CalendarDays },
   { href: '/analytics', label: 'Analytics', icon: TrendingUp },
