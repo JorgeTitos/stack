@@ -4,10 +4,10 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, CreditCard, Calendar, LayoutGrid, Users } from 'lucide-react'
+import { Plus, CreditCard, Calendar, Sparkles, Bell } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company, Tool } from '@/types'
-import { calculateMetrics, formatCurrency } from '@/lib/utils'
+import { calculateMetrics, formatCurrency, formatDate, getHealthLabel } from '@/lib/utils'
 import Sidebar from '@/components/layout/Sidebar'
 import MetricCard from '@/components/ui/MetricCard'
 import ToolPanel from '@/components/tools/ToolPanel'
@@ -31,13 +31,8 @@ export default function DashboardPage() {
   useEffect(() => { loadData() }, [])
 
   const loadData = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      router.push('/auth')
-      return
-    }
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { router.push('/auth'); return }
 
     const { data: companyData } = await supabase
       .from('companies')
@@ -45,10 +40,7 @@ export default function DashboardPage() {
       .eq('owner_user_id', user.id)
       .single()
 
-    if (!companyData) {
-      router.push('/onboarding')
-      return
-    }
+    if (!companyData) { router.push('/onboarding'); return }
 
     setCompany(companyData)
 
@@ -101,49 +93,33 @@ export default function DashboardPage() {
 
   const metrics = calculateMetrics(tools)
 
-  // Build real monthly trend data from tool created_at dates
-  const earliestTool = tools.reduce<string | null>(
-    (min, t) => (min === null || t.created_at < min ? t.created_at : min),
-    null,
-  )
-  const startDate = company?.created_at ?? earliestTool
+  // Delta gasto mensual: herramientas existentes antes de este mes vs ahora
+  const now = new Date()
+  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
+  const prevMonthSpend = tools
+    .filter((t) => new Date(t.created_at) <= prevMonthEnd)
+    .reduce((sum, t) => sum + Number(t.monthly_cost), 0)
 
-  const spendTrend: number[] = []
-  const appsTrend: number[]  = []
-  const seatsTrend: number[] = []
-  let monthCount = 0
+  const spendDelta =
+    prevMonthSpend > 0
+      ? Math.round(((metrics.monthlySpend - prevMonthSpend) / prevMonthSpend) * 100)
+      : undefined
 
-  if (startDate) {
-    const start = new Date(startDate)
-    const now = new Date()
-    let year = start.getFullYear()
-    let month = start.getMonth()
+  // Ahorro potencial (misma lógica que Insights)
+  const potentialSavings = tools
+    .filter((t) => ['Crítica', 'A revisar'].includes(getHealthLabel(t)))
+    .reduce((sum, t) => sum + Number(t.monthly_cost), 0)
 
-    while (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth())) {
-      const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999)
-      let s = 0, a = 0, seats = 0
-      for (const t of tools) {
-        if (new Date(t.created_at) <= endOfMonth) {
-          s += Number(t.monthly_cost)
-          a++
-          seats += Number(t.total_licenses)
-        }
-      }
-      spendTrend.push(Math.round(s * 100) / 100)
-      appsTrend.push(a)
-      seatsTrend.push(seats)
-      monthCount++
-      month++
-      if (month > 11) { month = 0; year++ }
-    }
-  }
-
-  const annualTrend = spendTrend.map((v) => Math.round(v * 12 * 100) / 100)
-
-  const trendContext =
-    monthCount === 0 ? 'Sin datos aún'
-    : monthCount === 1 ? 'Este mes'
-    : `Últimos ${monthCount} meses`
+  // Próxima renovación
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const nextRenewal = [...tools]
+    .sort((a, b) => new Date(a.renewal_date).getTime() - new Date(b.renewal_date).getTime())
+    .find((t) => {
+      const d = new Date(t.renewal_date)
+      d.setHours(0, 0, 0, 0)
+      return d >= today
+    })
 
   return (
     <div className="flex min-h-screen bg-[#F8F7F4]">
@@ -174,39 +150,42 @@ export default function DashboardPage() {
         <div className="grid grid-cols-4 gap-4 mb-6">
           <MetricCard
             label="Gasto mensual"
-            context={trendContext}
+            icon={<CreditCard size={20} />}
             value={formatCurrency(metrics.monthlySpend)}
-            icon={<CreditCard size={16} />}
-            trend={spendTrend}
+            delta={spendDelta}
           />
           <MetricCard
             label="Gasto anual"
-            context="Proyección actual"
+            icon={<Calendar size={20} />}
             value={formatCurrency(metrics.annualSpend)}
-            icon={<Calendar size={16} />}
-            trend={annualTrend}
+            delta={spendDelta}
           />
           <MetricCard
-            label="Apps activas"
-            context={trendContext}
-            value={`${metrics.activeApps}`}
-            icon={<LayoutGrid size={16} />}
-            trend={appsTrend}
+            label="Ahorro potencial"
+            icon={<Sparkles size={20} />}
+            value={formatCurrency(potentialSavings)}
+            sub={
+              potentialSavings === 0
+                ? 'Tu stack está optimizado 🎉'
+                : '/mes en herramientas infrautilizadas'
+            }
           />
           <MetricCard
-            label="Asientos totales"
-            context={trendContext}
-            value={`${metrics.totalSeats}`}
-            icon={<Users size={16} />}
-            trend={seatsTrend}
+            label="Próxima renovación"
+            icon={<Bell size={20} />}
+            value={nextRenewal ? nextRenewal.name : 'Sin renovaciones'}
+            sub={
+              nextRenewal
+                ? `${formatDate(nextRenewal.renewal_date)} · ${formatCurrency(nextRenewal.monthly_cost)}/mes`
+                : undefined
+            }
           />
         </div>
 
         {/* Spend chart */}
         <div className="mb-6">
-          <SpendChart tools={tools} companyCreatedAt={company?.created_at} />
+          <SpendChart tools={tools} companyCreatedAt={company?.created_at} onAddTool={handleAddTool} />
         </div>
-
       </main>
 
       {panelOpen && company && (

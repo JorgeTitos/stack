@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
 } from 'recharts'
+import { TrendingUp, LayoutGrid, PieChart as PieChartIcon } from 'lucide-react'
 import { Tool } from '@/types'
 import { formatCurrency } from '@/lib/utils'
+import ToolLogo from '@/components/ui/ToolLogo'
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const DONUT_COLORS = ['#F05A28', '#F5A623', '#2D2D2D', '#9CA3AF', '#D1D5DB']
@@ -76,36 +77,32 @@ function AreaTooltip({
 
 const CARD = 'bg-white border border-gray-100 rounded-xl p-5'
 const CHART_H = 'h-[168px]'
-const EMPTY = (
-  <div className="flex items-center justify-center h-[168px] text-sm text-gray-400">
-    Sin datos todavía
-  </div>
-)
 
-function ToolLogo({ name, logoUrl }: { name: string; logoUrl: string }) {
-  const [failed, setFailed] = useState(false)
+function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ReactNode
+  title: string
+  description: string
+  action?: React.ReactNode
+}) {
   return (
-    <div
-      className="w-7 h-7 rounded-lg overflow-hidden shrink-0 flex items-center justify-center"
-      style={{ backgroundColor: failed ? '#F05A28' : '#F3F4F6' }}
-    >
-      {failed ? (
-        <span className="text-white text-[10px] font-bold">{name.charAt(0).toUpperCase()}</span>
-      ) : (
-        <img
-          src={logoUrl}
-          alt={name}
-          className="w-full h-full object-contain"
-          onError={() => setFailed(true)}
-        />
-      )}
+    <div className="flex flex-col items-center justify-center h-[168px] gap-2 text-center px-4 rounded-lg bg-[#F8F7F4]">
+      <span className="text-gray-300">{icon}</span>
+      <p className="text-sm font-semibold text-gray-400">{title}</p>
+      <p className="text-xs text-gray-400 max-w-[220px] leading-relaxed">{description}</p>
+      {action}
     </div>
   )
 }
 
-type Props = { tools: Tool[]; companyCreatedAt?: string }
 
-export default function SpendChart({ tools, companyCreatedAt }: Props) {
+type Props = { tools: Tool[]; companyCreatedAt?: string; onAddTool?: () => void }
+
+export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props) {
   const isEmpty = tools.length === 0
 
   /* ── Chart 1: Evolución real ── */
@@ -118,9 +115,6 @@ export default function SpendChart({ tools, companyCreatedAt }: Props) {
   const evolutionData: EvolutionPoint[] = startDate
     ? buildEvolutionData(tools, startDate)
     : []
-  const showEvolution = evolutionData.length > 0
-  const needsMoreMonths = evolutionData.length < 2
-
   /* ── Chart 2: Top 5 ── */
   const top5 = [...tools]
     .filter((t) => Number(t.monthly_cost) > 0)
@@ -150,66 +144,67 @@ export default function SpendChart({ tools, companyCreatedAt }: Props) {
         <div className="mb-4">
           <h2 className="text-sm font-semibold text-[#0C0C0A]">Evolución del gasto</h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            Desde el inicio · {evolutionData.length} {evolutionData.length === 1 ? 'mes' : 'meses'}
+            {evolutionData.length >= 2
+              ? `Desde el inicio · ${evolutionData.length} meses`
+              : 'Desde el inicio'}
           </p>
         </div>
 
-        {!showEvolution ? EMPTY : (
-          <>
-            <div className={CHART_H}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={evolutionData}
-                  margin={{ top: 4, right: 4, left: -8, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#F05A28" stopOpacity={0.12} />
-                      <stop offset="100%" stopColor="#F05A28" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={yFmt}
-                    width={48}
-                  />
-                  <Tooltip
-                    content={(p) => (
-                      <AreaTooltip
-                        active={p.active}
-                        payload={p.payload as Array<{ value: number }>}
-                        label={p.label as string}
-                      />
-                    )}
-                    cursor={{ stroke: '#F05A28', strokeWidth: 1, strokeDasharray: '4 2' }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="value"
-                    stroke="#F05A28"
-                    strokeWidth={2}
-                    fill="url(#evolGrad)"
-                    dot={false}
-                    activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-            {needsMoreMonths && (
-              <p className="text-[10px] text-gray-300 mt-2 text-center">
-                Acumula más meses para ver la evolución completa
-              </p>
-            )}
-          </>
+        {evolutionData.length < 2 ? (
+          <EmptyState
+            icon={<TrendingUp size={28} />}
+            title="Aún no hay suficientes datos"
+            description="Añade tus herramientas y vuelve el mes que viene para ver cómo evoluciona tu gasto."
+          />
+        ) : (
+          <div className={CHART_H}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={evolutionData}
+                margin={{ top: 4, right: 4, left: -8, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#F05A28" stopOpacity={0.12} />
+                    <stop offset="100%" stopColor="#F05A28" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 10, fill: '#9CA3AF' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#9CA3AF' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={yFmt}
+                  width={48}
+                />
+                <Tooltip
+                  content={(p) => (
+                    <AreaTooltip
+                      active={p.active}
+                      payload={p.payload as Array<{ value: number }>}
+                      label={p.label as string}
+                    />
+                  )}
+                  cursor={{ stroke: '#F05A28', strokeWidth: 1, strokeDasharray: '4 2' }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#F05A28"
+                  strokeWidth={2}
+                  fill="url(#evolGrad)"
+                  dot={false}
+                  activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         )}
       </div>
 
@@ -220,7 +215,13 @@ export default function SpendChart({ tools, companyCreatedAt }: Props) {
           <p className="text-xs text-gray-400 mt-0.5">Distribución del gasto</p>
         </div>
 
-        {isEmpty || donutData.length === 0 ? EMPTY : (
+        {isEmpty || donutData.length === 0 ? (
+          <EmptyState
+            icon={<PieChartIcon size={28} />}
+            title="Sin datos todavía"
+            description="El desglose por categoría aparecerá aquí cuando añadas herramientas."
+          />
+        ) : (
           <div className="flex flex-col items-center gap-3 flex-1">
             <div className="w-full h-[120px]">
               <ResponsiveContainer width="100%" height="100%">
@@ -287,15 +288,29 @@ export default function SpendChart({ tools, companyCreatedAt }: Props) {
         <p className="text-xs text-gray-400 mt-0.5">Por coste mensual</p>
       </div>
 
-      {isEmpty || top5.length === 0 ? EMPTY : (
+      {isEmpty || top5.length === 0 ? (
+        <EmptyState
+          icon={<LayoutGrid size={28} />}
+          title="No hay herramientas todavía"
+          description="Añade tu primera herramienta para ver el ranking de costes."
+          action={
+            onAddTool && (
+              <button
+                onClick={onAddTool}
+                className="mt-1 bg-[#F05A28] text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-[#d94e20] transition-colors"
+              >
+                Añadir herramienta
+              </button>
+            )
+          }
+        />
+      ) : (
         <div className="flex flex-col divide-y divide-gray-100">
           {top5.map((tool) => {
             const pct = (Number(tool.monthly_cost) / maxCost) * 100
-            const domain = tool.name.toLowerCase().replace(/\s+/g, '') + '.com'
-            const logoUrl = `https://logo.clearbit.com/${domain}`
             return (
               <div key={tool.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <ToolLogo name={tool.name} logoUrl={logoUrl} />
+                <ToolLogo name={tool.name} size="sm" />
                 <div className="w-40 shrink-0">
                   <p className="text-sm font-semibold text-[#0C0C0A] truncate leading-tight">{tool.name}</p>
                   <p className="text-xs text-gray-400 truncate leading-tight mt-0.5">{tool.category}</p>

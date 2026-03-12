@@ -4,10 +4,11 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
+import { Plus, LayoutGrid, Users, CreditCard } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company, Tool } from '@/types'
 import Sidebar from '@/components/layout/Sidebar'
+import MetricCard from '@/components/ui/MetricCard'
 import ToolTable from '@/components/tools/ToolTable'
 import ToolPanel from '@/components/tools/ToolPanel'
 import UpgradeModal from '@/components/modals/UpgradeModal'
@@ -94,6 +95,13 @@ export default function StackPage() {
     )
   }
 
+  const totalSeats = tools.reduce((sum, t) => sum + Number(t.total_licenses), 0)
+  const monthlySpend = tools.reduce((sum, t) => sum + Number(t.monthly_cost), 0)
+  const costPerSeat = totalSeats > 0 ? monthlySpend / totalSeats : 0
+  const costPerSeatStr = totalSeats > 0
+    ? `${costPerSeat.toFixed(2).replace('.', ',')} €/asiento`
+    : '—'
+
   return (
     <div className="flex min-h-screen bg-[#F8F7F4]">
       <Sidebar company={company} onUpgradeClick={() => setUpgradeOpen(true)} />
@@ -117,6 +125,25 @@ export default function StackPage() {
             <Plus size={16} />
             Añadir herramienta
           </button>
+        </div>
+
+        {/* Summary cards */}
+        <div className="grid grid-cols-3 gap-4 mb-6">
+          <MetricCard
+            label="Apps activas"
+            icon={<LayoutGrid size={20} />}
+            value={`${tools.length}`}
+          />
+          <MetricCard
+            label="Asientos totales"
+            icon={<Users size={20} />}
+            value={`${totalSeats}`}
+          />
+          <MetricCard
+            label="Coste por asiento"
+            icon={<CreditCard size={20} />}
+            value={costPerSeatStr}
+          />
         </div>
 
         <ToolTable tools={tools} onRowClick={handleRowClick} />
