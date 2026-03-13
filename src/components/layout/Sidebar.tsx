@@ -72,7 +72,6 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
     )
   }
 
-  const atLimit = toolCount >= FREE_LIMIT
   const progressPct = Math.min((toolCount / FREE_LIMIT) * 100, 100)
 
   return (
