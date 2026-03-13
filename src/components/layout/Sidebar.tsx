@@ -97,45 +97,46 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
           {renderLink('/settings', 'Configuración', Settings)}
 
           {/* Plan section */}
-          <div className="mt-3 border-t border-gray-100 pt-4 flex flex-col gap-3">
-            {/* Progress bar — only on FREE plan */}
-            {company?.plan !== 'pro' && (
-              <div className="px-1 flex flex-col gap-1.5">
-                <p className="text-xs text-gray-500">
-                  {atLimit
-                    ? 'Has alcanzado el límite del plan free'
-                    : `${toolCount}/${FREE_LIMIT} herramientas`}
+          <div className="mt-3 border-t border-gray-100 pt-4">
+            {company?.plan !== 'pro' ? (
+              /* FREE plan card */
+              <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col gap-3 shadow-sm">
+                {/* Plan label */}
+                <div className="flex items-center gap-1.5">
+                  <TrendingUp size={13} className="text-green-500" />
+                  <span className="text-[11px] font-semibold text-green-600 tracking-wide uppercase">
+                    Plan Free
+                  </span>
+                </div>
+
+                {/* Tool count */}
+                <p className="text-sm font-medium text-[#0C0C0A] leading-none">
+                  {toolCount} de {FREE_LIMIT} herramientas
                 </p>
+
+                {/* Progress bar */}
                 <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all"
                     style={{ width: `${progressPct}%`, backgroundColor: '#F05A28' }}
                   />
                 </div>
+
+                {/* Upgrade button */}
+                <button
+                  onClick={onUpgradeClick}
+                  className="w-full py-2 bg-[#F05A28] text-white text-sm font-semibold rounded-lg hover:bg-[#d94e20] transition-colors"
+                >
+                  Pasar a Pro
+                </button>
               </div>
-            )}
-
-            {/* Badge */}
-            <div className="px-1">
-              <span
-                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                  company?.plan === 'pro'
-                    ? 'bg-[#F05A28] text-white'
-                    : 'bg-gray-100 text-gray-500'
-                }`}
-              >
-                {company?.plan === 'pro' ? 'PRO' : 'FREE'}
-              </span>
-            </div>
-
-            {/* Upgrade button */}
-            {company?.plan !== 'pro' && (
-              <button
-                onClick={onUpgradeClick}
-                className="px-3 py-2 bg-[#F05A28] text-white text-sm font-medium rounded-lg hover:bg-[#d94e20] transition-colors"
-              >
-                Upgrade a Pro
-              </button>
+            ) : (
+              /* PRO plan badge */
+              <div className="px-1">
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F05A28] text-white">
+                  PRO
+                </span>
+              </div>
             )}
           </div>
         </div>

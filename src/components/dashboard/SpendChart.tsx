@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/utils'
 import ToolLogo from '@/components/ui/ToolLogo'
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-const DONUT_COLORS = ['#F05A28', '#F5A623', '#2D2D2D', '#9CA3AF', '#D1D5DB']
+const DONUT_COLORS = ['#F05A28', '#E8835A', '#D4A574', '#C4956A', '#B8835A']
 
 type EvolutionPoint = { label: string; value: number }
 
@@ -99,6 +99,102 @@ function EmptyState({
   )
 }
 
+// Ghost data: [xPct 0–1, heightPct 0–1 from bottom]
+const GHOST_POINTS: [number, number][] = [
+  [0/6, 0.32],
+  [1/6, 0.52],
+  [2/6, 0.44],
+  [3/6, 0.68],
+  [4/6, 0.58],
+  [5/6, 0.84],
+  [6/6, 0.72],
+]
+
+function GhostEvolutionChart() {
+  const W = 400
+  const H = 168
+  const pL = 44  // y-axis gutter
+  const pR = 8
+  const pT = 10
+  const pB = 28  // x-axis gutter
+  const cW = W - pL - pR
+  const cH = H - pT - pB
+
+  const pts = GHOST_POINTS.map(([xPct, yPct]) => ({
+    x: pL + xPct * cW,
+    y: pT + cH - yPct * cH,
+  }))
+
+  // Smooth cubic-bezier path
+  const linePath = pts.reduce((d, p, i) => {
+    if (i === 0) return `M ${p.x},${p.y}`
+    const prev = pts[i - 1]
+    const cx = (prev.x + p.x) / 2
+    return `${d} C ${cx},${prev.y} ${cx},${p.y} ${p.x},${p.y}`
+  }, '')
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x},${pT + cH} L ${pts[0].x},${pT + cH} Z`
+
+  return (
+    <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden">
+      {/* Ghost chart */}
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-full"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="ghostGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stopColor="#E8E6E1" stopOpacity={0.9} />
+            <stop offset="100%" stopColor="#E8E6E1" stopOpacity={0.2} />
+          </linearGradient>
+        </defs>
+
+        {/* Y-axis ghost pill labels */}
+        {[0.25, 0.55, 0.85].map((pct, i) => (
+          <rect key={i}
+            x={4} y={pT + cH - pct * cH - 4}
+            width={28} height={8} rx={4}
+            fill="#E8E6E1"
+          />
+        ))}
+
+        {/* Horizontal grid lines */}
+        {[0.25, 0.55, 0.85].map((pct, i) => (
+          <line key={i}
+            x1={pL} y1={pT + cH - pct * cH}
+            x2={W - pR} y2={pT + cH - pct * cH}
+            stroke="#E8E6E1" strokeWidth={1}
+          />
+        ))}
+
+        {/* Area fill */}
+        <path d={areaPath} fill="url(#ghostGrad)" />
+        {/* Line */}
+        <path d={linePath} fill="none" stroke="#D9D6CF" strokeWidth={2} />
+
+        {/* X-axis ghost pill labels */}
+        {pts.map((p, i) => (
+          <rect key={i}
+            x={p.x - 12} y={pT + cH + 8}
+            width={24} height={8} rx={4}
+            fill="#E8E6E1"
+          />
+        ))}
+      </svg>
+
+      {/* Overlay message */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-6">
+        <span style={{ color: '#9E9B94' }}><TrendingUp size={28} /></span>
+        <p className="text-sm font-semibold" style={{ color: '#6B6860' }}>Aún no hay suficientes datos</p>
+        <p className="text-xs max-w-[200px] leading-relaxed" style={{ color: '#8C8880' }}>
+          Añade tus herramientas y vuelve el mes que viene para ver cómo evoluciona tu gasto.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 
 type Props = { tools: Tool[]; companyCreatedAt?: string; onAddTool?: () => void }
 
@@ -151,11 +247,9 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
         </div>
 
         {evolutionData.length < 2 ? (
-          <EmptyState
-            icon={<TrendingUp size={28} />}
-            title="Aún no hay suficientes datos"
-            description="Añade tus herramientas y vuelve el mes que viene para ver cómo evoluciona tu gasto."
-          />
+          <div className="flex flex-col flex-1 min-h-0">
+            <GhostEvolutionChart />
+          </div>
         ) : (
           <div className={CHART_H}>
             <ResponsiveContainer width="100%" height="100%">
@@ -210,7 +304,7 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
 
       {/* ── 2. Donut por categoría ── */}
       <div className={`${CARD} flex flex-col`}>
-        <div className="mb-2">
+        <div className="mb-3">
           <h2 className="text-sm font-semibold text-[#0C0C0A]">Por categoría</h2>
           <p className="text-xs text-gray-400 mt-0.5">Distribución del gasto</p>
         </div>
@@ -222,9 +316,30 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
             description="El desglose por categoría aparecerá aquí cuando añadas herramientas."
           />
         ) : (
-          <div className="flex flex-col items-center gap-3 flex-1">
-            <div className="w-full h-[120px]">
-              <ResponsiveContainer width="100%" height="100%">
+          <div className="flex gap-4 flex-1 min-h-0">
+
+            {/* Izquierda: leyenda */}
+            <div className="flex flex-col justify-center gap-3 min-w-0 flex-1">
+              <div className="flex flex-col gap-2.5">
+                {donutData.map((entry) => {
+                  const pct = donutTotal > 0 ? Math.round((entry.value / donutTotal) * 100) : 0
+                  return (
+                    <div key={entry.name} className="flex items-center gap-2">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: entry.color }}
+                      />
+                      <span className="text-xs text-gray-500 flex-1 truncate">{entry.name}</span>
+                      <span className="text-xs font-semibold text-[#0C0C0A] tabular-nums">{pct}%</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Derecha: donut grande */}
+            <div className="w-[148px] shrink-0 flex items-center justify-center">
+              <ResponsiveContainer width="100%" height={148}>
                 <PieChart>
                   <Tooltip
                     content={(p) => {
@@ -243,9 +358,9 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
                     data={donutData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={34}
-                    outerRadius={54}
-                    paddingAngle={donutData.length > 1 ? 2 : 0}
+                    innerRadius={42}
+                    outerRadius={68}
+                    paddingAngle={donutData.length > 1 ? 3 : 0}
                     dataKey="value"
                     strokeWidth={0}
                     startAngle={90}
@@ -260,21 +375,6 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
               </ResponsiveContainer>
             </div>
 
-            <div className="w-full flex flex-col gap-2">
-              {donutData.map((entry) => {
-                const pct = donutTotal > 0 ? Math.round((entry.value / donutTotal) * 100) : 0
-                return (
-                  <div key={entry.name} className="flex items-center gap-2">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: entry.color }}
-                    />
-                    <span className="text-xs text-gray-500 flex-1 truncate">{entry.name}</span>
-                    <span className="text-xs font-semibold text-[#0C0C0A] tabular-nums">{pct}%</span>
-                  </div>
-                )
-              })}
-            </div>
           </div>
         )}
       </div>

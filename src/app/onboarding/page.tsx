@@ -8,6 +8,7 @@ import { ExternalLink } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { ToolCategory } from '@/types'
 import { InfoTooltip } from '@/components/ui/Tooltip'
+import ToolLogo from '@/components/ui/ToolLogo'
 
 const POPULAR_TOOLS: {
   name: string
@@ -27,38 +28,6 @@ const POPULAR_TOOLS: {
   { name: 'Asana', domain: 'asana.com', category: 'Productividad', pricingUrl: 'https://asana.com/es/pricing' },
 ]
 
-function LogoImage({ domain, name }: { domain?: string; name: string }) {
-  if (!domain) {
-    return (
-      <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-sm font-semibold text-gray-500 shrink-0">
-        {name.charAt(0).toUpperCase()}
-      </div>
-    )
-  }
-  return (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`https://logo.clearbit.com/${domain}`}
-        alt={name}
-        width={40}
-        height={40}
-        style={{ borderRadius: 8, objectFit: 'contain', width: 40, height: 40, flexShrink: 0 }}
-        onError={(e) => {
-          e.currentTarget.style.display = 'none'
-          const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-          if (fallback) fallback.style.display = 'flex'
-        }}
-      />
-      <div
-        className="w-10 h-10 rounded-xl bg-gray-100 items-center justify-center text-sm font-semibold text-gray-500 shrink-0"
-        style={{ display: 'none' }}
-      >
-        {name.charAt(0).toUpperCase()}
-      </div>
-    </>
-  )
-}
 
 const inputClass =
   'border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F05A28]/20 focus:border-[#F05A28] w-full'
@@ -350,7 +319,7 @@ export default function OnboardingPage() {
                       }`}
                     >
                       <div className="relative">
-                        <LogoImage domain={t.domain} name={t.name} />
+                        <ToolLogo name={t.name} size="md" />
                         {isSelected && (
                           <div className="absolute -top-1 -right-1 w-4 h-4 bg-[#F05A28] rounded-full flex items-center justify-center">
                             <span className="text-white text-[9px] font-bold leading-none">✓</span>
@@ -416,7 +385,7 @@ export default function OnboardingPage() {
               {/* Tool header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <LogoImage domain={currentTool.domain} name={currentTool.name} />
+                  <ToolLogo name={currentTool.name} size="md" />
                   <div>
                     <p className="font-semibold text-[#0C0C0A]">{currentTool.name}</p>
                     <p className="text-xs text-gray-400">{currentTool.category}</p>
