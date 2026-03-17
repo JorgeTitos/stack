@@ -184,7 +184,7 @@ export default function DashboardPage() {
 
         {/* Spend chart */}
         <div className="mb-6">
-          <SpendChart tools={tools} companyCreatedAt={company?.created_at} onAddTool={handleAddTool} />
+          <SpendChart tools={tools} onAddTool={handleAddTool} />
         </div>
       </main>
 

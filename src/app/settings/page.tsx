@@ -120,10 +120,13 @@ export default function ProfilePage() {
             </div>
 
             {/* Sign out */}
-            <div className="px-1">
+            <div className="bg-white border border-gray-100 rounded-xl p-6">
+              <h2 className="text-sm font-semibold text-gray-700 mb-5">
+                Cerrar sesión
+              </h2>
               <button
                 onClick={handleSignOut}
-                className="text-sm text-gray-400 hover:text-red-500 transition-colors"
+                className="w-full border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] text-sm font-medium rounded-lg px-4 py-2.5 hover:bg-[#FEE2E2] transition-colors"
               >
                 Cerrar sesión
               </button>

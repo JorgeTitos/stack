@@ -4,7 +4,7 @@ import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
 } from 'recharts'
-import { TrendingUp, LayoutGrid, PieChart as PieChartIcon } from 'lucide-react'
+import { LayoutGrid, PieChart as PieChartIcon } from 'lucide-react'
 import { Tool } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import ToolLogo from '@/components/ui/ToolLogo'
@@ -76,7 +76,7 @@ function AreaTooltip({
 }
 
 const CARD = 'bg-white border border-gray-100 rounded-xl p-5'
-const CHART_H = 'h-[168px]'
+const TOP_CARD = `${CARD} flex flex-col min-h-[300px]`
 
 function EmptyState({
   icon,
@@ -90,7 +90,7 @@ function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center h-[168px] gap-2 text-center px-4 rounded-lg bg-[#F8F7F4]">
+    <div className="flex flex-col items-center justify-center flex-1 gap-2 text-center px-4 rounded-lg bg-[#F8F7F4]">
       <span className="text-gray-300">{icon}</span>
       <p className="text-sm font-semibold text-gray-400">{title}</p>
       <p className="text-xs text-gray-400 max-w-[220px] leading-relaxed">{description}</p>
@@ -99,118 +99,16 @@ function EmptyState({
   )
 }
 
-// Ghost data: [xPct 0–1, heightPct 0–1 from bottom]
-const GHOST_POINTS: [number, number][] = [
-  [0/6, 0.32],
-  [1/6, 0.52],
-  [2/6, 0.44],
-  [3/6, 0.68],
-  [4/6, 0.58],
-  [5/6, 0.84],
-  [6/6, 0.72],
-]
-
-function GhostEvolutionChart() {
-  const W = 400
-  const H = 168
-  const pL = 44  // y-axis gutter
-  const pR = 8
-  const pT = 10
-  const pB = 28  // x-axis gutter
-  const cW = W - pL - pR
-  const cH = H - pT - pB
-
-  const pts = GHOST_POINTS.map(([xPct, yPct]) => ({
-    x: pL + xPct * cW,
-    y: pT + cH - yPct * cH,
-  }))
-
-  // Smooth cubic-bezier path
-  const linePath = pts.reduce((d, p, i) => {
-    if (i === 0) return `M ${p.x},${p.y}`
-    const prev = pts[i - 1]
-    const cx = (prev.x + p.x) / 2
-    return `${d} C ${cx},${prev.y} ${cx},${p.y} ${p.x},${p.y}`
-  }, '')
-  const areaPath = `${linePath} L ${pts[pts.length - 1].x},${pT + cH} L ${pts[0].x},${pT + cH} Z`
-
-  return (
-    <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden">
-      {/* Ghost chart */}
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-full"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="ghostGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"   stopColor="#E8E6E1" stopOpacity={0.9} />
-            <stop offset="100%" stopColor="#E8E6E1" stopOpacity={0.2} />
-          </linearGradient>
-        </defs>
-
-        {/* Y-axis ghost pill labels */}
-        {[0.25, 0.55, 0.85].map((pct, i) => (
-          <rect key={i}
-            x={4} y={pT + cH - pct * cH - 4}
-            width={28} height={8} rx={4}
-            fill="#E8E6E1"
-          />
-        ))}
-
-        {/* Horizontal grid lines */}
-        {[0.25, 0.55, 0.85].map((pct, i) => (
-          <line key={i}
-            x1={pL} y1={pT + cH - pct * cH}
-            x2={W - pR} y2={pT + cH - pct * cH}
-            stroke="#E8E6E1" strokeWidth={1}
-          />
-        ))}
-
-        {/* Area fill */}
-        <path d={areaPath} fill="url(#ghostGrad)" />
-        {/* Line */}
-        <path d={linePath} fill="none" stroke="#D9D6CF" strokeWidth={2} />
-
-        {/* X-axis ghost pill labels */}
-        {pts.map((p, i) => (
-          <rect key={i}
-            x={p.x - 12} y={pT + cH + 8}
-            width={24} height={8} rx={4}
-            fill="#E8E6E1"
-          />
-        ))}
-      </svg>
-
-      {/* Overlay message */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-6">
-        <span style={{ color: '#9E9B94' }}><TrendingUp size={28} /></span>
-        <p className="text-sm font-semibold" style={{ color: '#6B6860' }}>Aún no hay suficientes datos</p>
-        <p className="text-xs max-w-[200px] leading-relaxed" style={{ color: '#8C8880' }}>
-          Añade tus herramientas y vuelve el mes que viene para ver cómo evoluciona tu gasto.
-        </p>
-      </div>
-    </div>
-  )
-}
 
 
-type Props = { tools: Tool[]; companyCreatedAt?: string; onAddTool?: () => void }
+type Props = { tools: Tool[]; onAddTool?: () => void }
 
-export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props) {
+export default function SpendChart({ tools, onAddTool }: Props) {
   const isEmpty = tools.length === 0
 
-  /* ── Chart 1: Evolución real ── */
-  // Determine start date: company creation or earliest tool
-  const earliestTool = tools.reduce<string | null>((min, t) => {
-    return min === null || t.created_at < min ? t.created_at : min
-  }, null)
-  const startDate = companyCreatedAt ?? earliestTool
-
-  const evolutionData: EvolutionPoint[] = startDate
-    ? buildEvolutionData(tools, startDate)
-    : []
+  /* ── Chart 1: Evolución — siempre desde enero del año actual ── */
+  const januaryThisYear = new Date(new Date().getFullYear(), 0, 1).toISOString()
+  const evolutionData: EvolutionPoint[] = buildEvolutionData(tools, januaryThisYear)
   /* ── Chart 2: Top 5 ── */
   const top5 = [...tools]
     .filter((t) => Number(t.monthly_cost) > 0)
@@ -236,74 +134,66 @@ export default function SpendChart({ tools, companyCreatedAt, onAddTool }: Props
     <div className="grid grid-cols-2 gap-4 items-stretch">
 
       {/* ── 1. Evolución mensual ── */}
-      <div className={`${CARD} flex flex-col`}>
+      <div className={TOP_CARD}>
         <div className="mb-4">
           <h2 className="text-sm font-semibold text-[#0C0C0A]">Evolución del gasto</h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            {evolutionData.length >= 2
-              ? `Desde el inicio · ${evolutionData.length} meses`
-              : 'Desde el inicio'}
+            {`Ene – ${evolutionData[evolutionData.length - 1]?.label ?? ''} · ${evolutionData.length} meses`}
           </p>
         </div>
 
-        {evolutionData.length < 2 ? (
-          <div className="flex flex-col flex-1 min-h-0">
-            <GhostEvolutionChart />
-          </div>
-        ) : (
-          <div className={CHART_H}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={evolutionData}
-                margin={{ top: 4, right: 4, left: -8, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F05A28" stopOpacity={0.12} />
-                    <stop offset="100%" stopColor="#F05A28" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={yFmt}
-                  width={48}
-                />
-                <Tooltip
-                  content={(p) => (
-                    <AreaTooltip
-                      active={p.active}
-                      payload={p.payload as Array<{ value: number }>}
-                      label={p.label as string}
-                    />
-                  )}
-                  cursor={{ stroke: '#F05A28', strokeWidth: 1, strokeDasharray: '4 2' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="#F05A28"
-                  strokeWidth={2}
-                  fill="url(#evolGrad)"
-                  dot={false}
-                  activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+        <div className="flex-1 min-h-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={evolutionData}
+              margin={{ top: 4, right: 4, left: -8, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#F05A28" stopOpacity={0.12} />
+                  <stop offset="100%" stopColor="#F05A28" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 10, fill: '#9CA3AF' }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fontSize: 10, fill: '#9CA3AF' }}
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={yFmt}
+                width={48}
+              />
+              <Tooltip
+                content={(p) => (
+                  <AreaTooltip
+                    active={p.active}
+                    payload={p.payload as Array<{ value: number }>}
+                    label={p.label as string}
+                  />
+                )}
+                cursor={{ stroke: '#F05A28', strokeWidth: 1, strokeDasharray: '4 2' }}
+              />
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke="#F05A28"
+                strokeWidth={2}
+                fill="url(#evolGrad)"
+                dot={false}
+                activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       {/* ── 2. Donut por categoría ── */}
-      <div className={`${CARD} flex flex-col`}>
+      <div className={TOP_CARD}>
         <div className="mb-3">
           <h2 className="text-sm font-semibold text-[#0C0C0A]">Por categoría</h2>
           <p className="text-xs text-gray-400 mt-0.5">Distribución del gasto</p>
