@@ -168,7 +168,7 @@ export default function ToolPanel({
       <div className="fixed inset-0 bg-black/20 z-40" onClick={onClose} />
 
       {/* Panel */}
-      <div className="fixed right-0 top-0 h-full w-96 bg-white shadow-2xl z-50 flex flex-col">
+      <div className="fixed right-0 top-0 h-full bg-white shadow-2xl z-50 flex flex-col" style={{ width: '590px' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="text-base font-semibold text-[#0C0C0A]">
@@ -185,7 +185,7 @@ export default function ToolPanel({
         {/* Form */}
         <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
           {isEditing && tool && (
-            <div className="bg-[#F8F7F4] rounded-lg px-4 py-3 flex items-center justify-between">
+            <div className="bg-[#F6F6F4] rounded-lg px-4 py-3 flex items-center justify-between">
               <div>
                 <p className="text-xs text-gray-400 mb-1.5">Salud actual</p>
                 <div className="flex items-center gap-2">
@@ -212,43 +212,44 @@ export default function ToolPanel({
             </div>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-gray-700">Nombre</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => set('name', e.target.value)}
-              placeholder="Ej. Figma"
-              className={inputClass}
-            />
-            {isEditing && tool && PRICING_URLS[tool.name] && (
-              <a
-                href={PRICING_URLS[tool.name]}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 transition-colors w-fit"
-              >
-                Ver precios de {tool.name}
-                <ExternalLink size={10} />
-              </a>
-            )}
-          </div>
+          {/* Nombre + Categoría en la misma fila */}
+          <div className="flex gap-4">
+            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+              <label className="text-sm font-medium text-gray-700">Nombre</label>
+              <input
+                type="text"
+                value={form.name}
+                onChange={(e) => set('name', e.target.value)}
+                placeholder="Ej. Figma"
+                className={inputClass}
+              />
+              {isEditing && tool && PRICING_URLS[tool.name] && (
+                <a
+                  href={PRICING_URLS[tool.name]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 transition-colors w-fit"
+                >
+                  Ver precios de {tool.name}
+                  <ExternalLink size={10} />
+                </a>
+              )}
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-gray-700">
-              Categoría
-            </label>
-            <select
-              value={form.category}
-              onChange={(e) => set('category', e.target.value as ToolCategory)}
-              className={`${inputClass} bg-white`}
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+              <label className="text-sm font-medium text-gray-700">Categoría</label>
+              <select
+                value={form.category}
+                onChange={(e) => set('category', e.target.value as ToolCategory)}
+                className={`${inputClass} bg-white`}
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5">

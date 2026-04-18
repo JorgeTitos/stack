@@ -4,10 +4,10 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, LayoutGrid, Users, CreditCard } from 'lucide-react'
+import { LayoutGrid, Users, CreditCard } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company, Tool } from '@/types'
-import Sidebar from '@/components/layout/Sidebar'
+import AppShell from '@/components/layout/AppShell'
 import MetricCard from '@/components/ui/MetricCard'
 import ToolTable from '@/components/tools/ToolTable'
 import ToolPanel from '@/components/tools/ToolPanel'
@@ -89,7 +89,7 @@ export default function StackPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8F7F4]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F6F4]">
         <div className="w-5 h-5 border-2 border-[#F05A28] border-t-transparent rounded-full animate-spin" />
       </div>
     )
@@ -103,46 +103,40 @@ export default function StackPage() {
     : '—'
 
   return (
-    <div className="flex min-h-screen bg-[#F8F7F4]">
-      <Sidebar company={company} onUpgradeClick={() => setUpgradeOpen(true)} />
-
-      <main className="flex-1 px-8 py-8 min-w-0">
-        {/* Header */}
-        <div className="flex items-start justify-between mb-8">
-          <div>
-            <h1
-              className="text-2xl font-bold text-[#0C0C0A]"
-              style={{ fontFamily: 'var(--font-fraunces)' }}
-            >
-              Stack
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">Todas tus herramientas</p>
-          </div>
-          <button
-            onClick={handleAddTool}
-            className="flex items-center gap-2 bg-[#F05A28] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#d94e20] transition-colors"
+    <AppShell company={company} onUpgradeClick={() => setUpgradeOpen(true)} onAddTool={handleAddTool}>
+      <main className="max-w-[1050px] mx-auto w-full px-10 py-10 flex flex-col gap-6">
+        {/* Título */}
+        <div className="flex flex-col gap-1.5">
+          <h1
+            className="text-[28px] font-bold leading-8 text-[#0C0C0A]"
+            style={{ fontFamily: 'var(--font-fraunces)' }}
           >
-            <Plus size={16} />
-            Añadir herramienta
-          </button>
+            Stack
+          </h1>
+          <p className="text-base font-normal text-[#6B7280]">
+            Aquí tienes el control de todas tus herramientas contratadas
+          </p>
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-3 gap-6">
           <MetricCard
-            label="Apps activas"
+            label="Herramientas activas"
             icon={<LayoutGrid size={20} />}
             value={`${tools.length}`}
+            variant="gradient"
           />
           <MetricCard
             label="Asientos totales"
             icon={<Users size={20} />}
             value={`${totalSeats}`}
+            variant="muted"
           />
           <MetricCard
             label="Coste por asiento"
             icon={<CreditCard size={20} />}
             value={costPerSeatStr}
+            variant="muted"
           />
         </div>
 
@@ -161,6 +155,6 @@ export default function StackPage() {
       )}
 
       {upgradeOpen && <UpgradeModal onClose={() => setUpgradeOpen(false)} />}
-    </div>
+    </AppShell>
   )
 }

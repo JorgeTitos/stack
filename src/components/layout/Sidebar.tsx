@@ -10,11 +10,10 @@ import {
   CalendarDays,
   TrendingUp,
   Settings,
-  User,
-  Building2,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company } from '@/types'
+import LogoMyStack from '@/components/ui/LogoMyStack'
 
 const FREE_LIMIT = 5
 
@@ -31,14 +30,8 @@ const mainNav = [
   { href: '/analytics', label: 'Analytics', icon: TrendingUp },
 ]
 
-const settingsNav = [
-  { href: '/settings', label: 'Mi perfil', icon: User },
-  { href: '/company', label: 'Compañía', icon: Building2 },
-]
-
 export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
   const pathname = usePathname()
-  const isSettingsPath = pathname === '/settings' || pathname === '/company'
   const [toolCount, setToolCount] = useState(0)
 
   useEffect(() => {
@@ -60,13 +53,13 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
       <Link
         key={href}
         href={href}
-        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+        className={`flex items-center gap-3 px-3 py-[10px] rounded-lg text-sm transition-colors ${
           isActive
-            ? 'bg-[#F8F7F4] text-[#0C0C0A] font-medium'
-            : 'text-gray-500 hover:bg-[#F8F7F4] hover:text-[#0C0C0A]'
+            ? 'bg-white text-[#0C0C0A] font-medium'
+            : 'text-[#6B7280] font-normal hover:bg-white hover:text-[#0C0C0A]'
         }`}
       >
-        <Icon size={16} className={isActive ? 'text-[#F05A28]' : 'text-gray-400'} />
+        <Icon size={16} className={isActive ? 'text-[#F05A28]' : 'text-[#9CA3AF]'} />
         {label}
       </Link>
     )
@@ -77,16 +70,14 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
   return (
     <>
       {/* Primary sidebar */}
-      <aside className="w-60 shrink-0 h-screen sticky top-0 flex flex-col bg-white border-r border-gray-100">
+      <aside className="w-60 shrink-0 h-screen sticky top-0 flex flex-col bg-[#F8F7F4]">
         {/* Logo */}
-        <div className="h-16 flex items-center px-6 border-b border-gray-100">
-          <span className="text-lg font-bold" style={{ fontFamily: 'var(--font-fraunces)' }}>
-            My<span style={{ color: '#F05A28' }}>Stack</span>
-          </span>
+        <div className="h-16 flex items-center px-6">
+          <LogoMyStack size={36} />
         </div>
 
         {/* Main navigation */}
-        <nav className="flex-1 px-3 py-5 flex flex-col gap-1 overflow-y-auto">
+        <nav className="flex-1 px-3 py-5 flex flex-col gap-2 overflow-y-auto">
           {mainNav.map(({ href, label, icon: Icon }) => renderLink(href, label, Icon))}
         </nav>
 
@@ -96,16 +87,22 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
           {renderLink('/settings', 'Configuración', Settings)}
 
           {/* Plan section */}
-          <div className="mt-3 border-t border-gray-100 pt-4">
+          <div className="mt-3">
             {company?.plan !== 'pro' ? (
               /* FREE plan card */
-              <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col gap-3 shadow-sm">
+              <div
+                className="bg-white rounded-xl p-4 flex flex-col gap-3"
+                style={{ boxShadow: '0px 1px 2px rgba(0,0,0,0.05)' }}
+              >
                 {/* Plan label */}
                 <div className="flex items-center gap-1.5">
-                  <TrendingUp size={13} className="text-green-500" />
-                  <span className="text-[11px] font-semibold text-green-600 tracking-wide uppercase">
+                  <span
+                    className="text-[11px] font-semibold tracking-[0.275px] uppercase"
+                    style={{ color: '#16A34A', letterSpacing: '0.275px' }}
+                  >
                     Plan Free
                   </span>
+                  <TrendingUp size={13} className="text-green-500" />
                 </div>
 
                 {/* Tool count */}
@@ -114,7 +111,7 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
                 </p>
 
                 {/* Progress bar */}
-                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: '#F3F4F6' }}>
                   <div
                     className="h-full rounded-full transition-all"
                     style={{ width: `${progressPct}%`, backgroundColor: '#F05A28' }}
@@ -124,7 +121,8 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
                 {/* Upgrade button */}
                 <button
                   onClick={onUpgradeClick}
-                  className="w-full py-2 bg-[#F05A28] text-white text-sm font-semibold rounded-lg hover:bg-[#d94e20] transition-colors"
+                  className="w-full py-2 text-white text-sm font-semibold rounded-lg transition-colors hover:opacity-90"
+                  style={{ backgroundColor: '#F05A28' }}
                 >
                   Pasar a Pro
                 </button>
@@ -141,22 +139,6 @@ export default function Sidebar({ company, onUpgradeClick }: SidebarProps) {
         </div>
       </aside>
 
-      {/* Secondary sidebar — visible only on settings routes */}
-      {isSettingsPath && (
-        <aside className="w-52 shrink-0 h-screen sticky top-0 flex flex-col bg-white border-r border-gray-100">
-          <div className="h-16 flex items-center px-6 border-b border-gray-100">
-            <h2
-              className="text-base font-semibold text-[#0C0C0A]"
-              style={{ fontFamily: 'var(--font-fraunces)' }}
-            >
-              Configuración
-            </h2>
-          </div>
-          <nav className="flex-1 px-3 py-4 flex flex-col gap-1">
-            {settingsNav.map(({ href, label, icon: Icon }) => renderLink(href, label, Icon))}
-          </nav>
-        </aside>
-      )}
     </>
   )
 }

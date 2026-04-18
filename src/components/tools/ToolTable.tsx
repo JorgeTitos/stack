@@ -43,7 +43,7 @@ const COL = 'grid-cols-[2fr_1fr_1.3fr_1fr_1fr_1.3fr_20px]'
 export default function ToolTable({ tools, onRowClick }: ToolTableProps) {
   if (tools.length === 0) {
     return (
-      <div className="bg-white rounded-xl py-20 text-center">
+      <div className="bg-[#F8F7F4] rounded-xl py-20 text-center">
         <p className="text-gray-400 text-sm">No hay herramientas todavía.</p>
       </div>
     )
@@ -68,7 +68,7 @@ export default function ToolTable({ tools, onRowClick }: ToolTableProps) {
           <div
             key={tool.id}
             onClick={() => onRowClick(tool)}
-            className={`grid ${COL} items-center bg-white rounded-xl px-5 py-4 cursor-pointer hover:bg-gray-50/80 transition-colors`}
+            className={`grid ${COL} items-center bg-[#F8F7F4] rounded-xl px-5 py-4 cursor-pointer hover:bg-[#f0ede8] transition-colors`}
           >
             {/* Logo + Name */}
             <div className="flex items-center gap-2.5 min-w-0 pr-2">

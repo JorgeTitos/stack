@@ -1,88 +1,224 @@
 'use client'
 
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts'
-import { LayoutGrid, PieChart as PieChartIcon } from 'lucide-react'
+import { PieChart as PieChartIcon } from 'lucide-react'
+import Image from 'next/image'
 import { Tool } from '@/types'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, getHealthLabel } from '@/lib/utils'
 import ToolLogo from '@/components/ui/ToolLogo'
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const DONUT_COLORS = ['#F05A28', '#E8835A', '#D4A574', '#C4956A', '#B8835A']
+const FUTURE_BAR_H = 8
 
-type EvolutionPoint = { label: string; value: number }
+type EvolutionPoint = {
+  label: string
+  fullLabel: string
+  value: number
+  lineValue: number | null
+  isFuture: boolean
+  isCurrentMonth: boolean
+  index: number
+}
 
 /**
- * For each calendar month from `startDate` to today, sum the monthly_cost
- * of every tool whose created_at falls on or before the last instant of that month.
- * Returns only real, computed data — no invented values.
+ * 12-month window starting from the month the user registered.
+ * Example: registered March 2025 → shows Mar 2025 – Feb 2026.
  */
-function buildEvolutionData(tools: Tool[], startDate: string): EvolutionPoint[] {
-  const start = new Date(startDate)
+function buildWindowData(tools: Tool[], userCreatedAt: Date): EvolutionPoint[] {
   const now = new Date()
+  const startYear = userCreatedAt.getFullYear()
+  const startMonth = userCreatedAt.getMonth()
 
-  // Normalise: start from the 1st of the start month
-  let year = start.getFullYear()
-  let month = start.getMonth()
-  const endYear = now.getFullYear()
-  const endMonth = now.getMonth()
+  return Array.from({ length: 12 }, (_, i) => {
+    const totalMonthOffset = startMonth + i
+    const year = startYear + Math.floor(totalMonthOffset / 12)
+    const monthIdx = totalMonthOffset % 12
+    const label = MONTH_NAMES[monthIdx]
 
-  const result: EvolutionPoint[] = []
+    const windowStart = new Date(year, monthIdx, 1)
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const isCurrentMonth = windowStart.getTime() === todayStart.getTime()
+    const isFuture = windowStart > todayStart
 
-  while (year < endYear || (year === endYear && month <= endMonth)) {
-    // Last millisecond of this month
-    const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999)
+    const endOfMonth = new Date(year, monthIdx + 1, 0, 23, 59, 59, 999)
 
-    const monthTotal = tools.reduce((sum, tool) => {
-      const toolCreated = new Date(tool.created_at)
-      return toolCreated <= endOfMonth ? sum + Number(tool.monthly_cost) : sum
-    }, 0)
+    const value = isFuture
+      ? 0
+      : Math.round(
+          tools.reduce((sum, t) =>
+            new Date(t.created_at) <= endOfMonth ? sum + Number(t.monthly_cost) : sum
+          , 0) * 100
+        ) / 100
 
-    result.push({
-      label: MONTH_NAMES[month],
-      value: Math.round(monthTotal * 100) / 100,
-    })
-
-    month++
-    if (month > 11) { month = 0; year++ }
-  }
-
-  return result
+    return {
+      label,
+      fullLabel: `${label} ${year}`,
+      value,
+      lineValue: isFuture ? null : value,
+      isFuture,
+      isCurrentMonth,
+      index: i,
+    }
+  })
 }
 
-function yFmt(v: number) {
-  if (v >= 1000) return `€${(v / 1000).toFixed(1)}k`
-  return `€${v}`
-}
-
-function AreaTooltip({
+/* ─── Tooltip ─── */
+function BarTooltip({
   active,
   payload,
-  label,
+  data,
 }: {
   active?: boolean
-  payload?: Array<{ value: number }>
-  label?: string
+  payload?: Array<{ value: number; payload: EvolutionPoint }>
+  data: EvolutionPoint[]
 }) {
   if (!active || !payload?.length) return null
+  const point = payload[0].payload
+  if (point.isFuture) return null
+
+  const prev = data[point.index - 1]
+  const delta =
+    prev && prev.value > 0 && !prev.isFuture
+      ? Math.round(((point.value - prev.value) / prev.value) * 100)
+      : null
+
   return (
-    <div className="bg-white border border-gray-100 rounded-lg px-3 py-2 shadow-md text-xs">
-      <p className="text-gray-400 mb-0.5">{label}</p>
-      <p className="font-semibold text-[#0C0C0A]">{formatCurrency(payload[0].value)}</p>
+    <div
+      style={{
+        background: '#FFFFFF',
+        border: '1px solid #E2E2E2',
+        boxShadow: '0px 4px 23px rgba(0,0,0,0.1)',
+        borderRadius: '10px',
+        padding: '12px 16px',
+        pointerEvents: 'none',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '13px', marginBottom: '4px' }}>
+        <span style={{ fontSize: '14px', color: '#888888', fontWeight: 400 }}>{point.fullLabel}</span>
+        {delta !== null && (
+          <span style={{ fontSize: '8px', color: '#127900', fontWeight: 400 }}>
+            {delta > 0 ? '+' : ''}{delta}%
+          </span>
+        )}
+      </div>
+      <p style={{ fontSize: '14px', fontWeight: 600, color: '#000000', margin: 0 }}>
+        Gasto: {formatCurrency(point.value)}
+      </p>
     </div>
   )
 }
 
-const CARD = 'bg-white border border-gray-100 rounded-xl p-5'
-const TOP_CARD = `${CARD} flex flex-col min-h-[300px]`
+/* ─── Custom bar shape ─── */
+interface BarShapeProps {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  isFuture?: boolean
+  isCurrentMonth?: boolean
+  value?: number | [number, number]
+  background?: { x?: number; y?: number; width?: number; height?: number }
+}
 
+function CustomBarShape(props: BarShapeProps) {
+  const { x = 0, y = 0, width = 0, height = 0, isFuture, isCurrentMonth, value, background } = props
+  const bgBottom = (background?.y ?? 0) + (background?.height ?? 0)
+  const numValue = Array.isArray(value) ? value[1] - value[0] : (value ?? 0)
+
+  if (isFuture || numValue <= 0) {
+    return (
+      <rect
+        x={x + 1} y={bgBottom - FUTURE_BAR_H}
+        width={Math.max(0, width - 2)} height={FUTURE_BAR_H}
+        rx={2} ry={2}
+        fill={isFuture ? '#E5E3DF' : 'rgba(255,174,147,0.45)'}
+      />
+    )
+  }
+
+  const r = Math.min(4, width / 2)
+  return (
+    <rect
+      x={x} y={y} width={width} height={height}
+      rx={r} ry={r}
+      fill={isCurrentMonth ? 'url(#barCurrentGrad)' : '#FFAE93'}
+    />
+  )
+}
+
+
+/* ─── Evolution bar chart ─── */
+export function EvolutionBarChart({ tools, userCreatedAt }: { tools: Tool[]; userCreatedAt: Date }) {
+  const data = buildWindowData(tools, userCreatedAt)
+
+  return (
+    <ResponsiveContainer width="100%" height={180} style={{ overflow: 'visible' }}>
+      <ComposedChart data={data} margin={{ top: 12, right: 0, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="barCurrentGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#EA512E" />
+            <stop offset="100%" stopColor="#842E1A" />
+          </linearGradient>
+        </defs>
+
+        <XAxis
+          dataKey="label"
+          tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis hide />
+
+        <Tooltip
+          content={(p) => (
+            <BarTooltip
+              active={p.active}
+              payload={p.payload as Array<{ value: number; payload: EvolutionPoint }>}
+              data={data}
+            />
+          )}
+          cursor={{ fill: 'rgba(0,0,0,0.03)' }}
+        />
+
+        <Bar
+          dataKey="value"
+          maxBarSize={40}
+          isAnimationActive={false}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          shape={(shapeProps: any) => <CustomBarShape {...shapeProps} />}
+        />
+
+        {/* Trend line — only drawn over non-null (real) months */}
+        <Line
+          type="monotone"
+          dataKey="lineValue"
+          stroke="#F05A28"
+          strokeWidth={2}
+          dot={false}
+          activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
+          connectNulls={false}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ResponsiveContainer>
+  )
+}
+
+/* ─── Empty state helper ─── */
 function EmptyState({
-  icon,
-  title,
-  description,
-  action,
+  icon, title, description, action,
 }: {
   icon: React.ReactNode
   title: string
@@ -90,7 +226,7 @@ function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center flex-1 gap-2 text-center px-4 rounded-lg bg-[#F8F7F4]">
+    <div className="flex flex-col items-center justify-center flex-1 gap-2 text-center px-4 py-8 rounded-lg bg-[#F8F7F4]">
       <span className="text-gray-300">{icon}</span>
       <p className="text-sm font-semibold text-gray-400">{title}</p>
       <p className="text-xs text-gray-400 max-w-[220px] leading-relaxed">{description}</p>
@@ -99,24 +235,13 @@ function EmptyState({
   )
 }
 
+/* ─── Default export: donut + critical tools modules ─── */
+type Props = { tools: Tool[] }
 
-
-type Props = { tools: Tool[]; onAddTool?: () => void }
-
-export default function SpendChart({ tools, onAddTool }: Props) {
+export default function SpendChart({ tools }: Props) {
   const isEmpty = tools.length === 0
 
-  /* ── Chart 1: Evolución — siempre desde enero del año actual ── */
-  const januaryThisYear = new Date(new Date().getFullYear(), 0, 1).toISOString()
-  const evolutionData: EvolutionPoint[] = buildEvolutionData(tools, januaryThisYear)
-  /* ── Chart 2: Top 5 ── */
-  const top5 = [...tools]
-    .filter((t) => Number(t.monthly_cost) > 0)
-    .sort((a, b) => Number(b.monthly_cost) - Number(a.monthly_cost))
-    .slice(0, 5)
-  const maxCost = top5.length > 0 ? Number(top5[0].monthly_cost) : 1
-
-  /* ── Chart 3: Donut por categoría ── */
+  /* Donut */
   const catMap = new Map<string, number>()
   for (const t of tools) {
     catMap.set(t.category, (catMap.get(t.category) ?? 0) + Number(t.monthly_cost))
@@ -127,76 +252,34 @@ export default function SpendChart({ tools, onAddTool }: Props) {
     .map(([name, value], i) => ({ name, value, color: DONUT_COLORS[i % DONUT_COLORS.length] }))
   const donutTotal = donutData.reduce((s, d) => s + d.value, 0)
 
+  /* Critical tools */
+  const criticalTools = tools
+    .map((t) => ({ tool: t, label: getHealthLabel(t) }))
+    .filter(({ label }) => label === 'Crítica' || label === 'A revisar')
+    .sort((a, b) => {
+      if (a.label === 'Crítica' && b.label !== 'Crítica') return -1
+      if (a.label !== 'Crítica' && b.label === 'Crítica') return 1
+      const rA = a.tool.total_licenses > 0 ? a.tool.active_users / a.tool.total_licenses : 0
+      const rB = b.tool.total_licenses > 0 ? b.tool.active_users / b.tool.total_licenses : 0
+      return rA - rB
+    })
+    .slice(0, 3)
+
+  const MOD: React.CSSProperties = {
+    backgroundColor: '#F8F7F4',
+    border: '1px solid #F3F4F6',
+    borderRadius: '16px',
+    padding: '20px',
+  }
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-2 gap-4">
 
-    {/* ── Fila 1: Evolución + Donut (50/50) ── */}
-    <div className="grid grid-cols-2 gap-4 items-stretch">
-
-      {/* ── 1. Evolución mensual ── */}
-      <div className={TOP_CARD}>
-        <div className="mb-4">
-          <h2 className="text-sm font-semibold text-[#0C0C0A]">Evolución del gasto</h2>
-          <p className="text-xs text-gray-400 mt-0.5">
-            {`Ene – ${evolutionData[evolutionData.length - 1]?.label ?? ''} · ${evolutionData.length} meses`}
-          </p>
-        </div>
-
-        <div className="flex-1 min-h-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
-              data={evolutionData}
-              margin={{ top: 4, right: 4, left: -8, bottom: 0 }}
-            >
-              <defs>
-                <linearGradient id="evolGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F05A28" stopOpacity={0.12} />
-                  <stop offset="100%" stopColor="#F05A28" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 10, fill: '#9CA3AF' }}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={yFmt}
-                width={48}
-              />
-              <Tooltip
-                content={(p) => (
-                  <AreaTooltip
-                    active={p.active}
-                    payload={p.payload as Array<{ value: number }>}
-                    label={p.label as string}
-                  />
-                )}
-                cursor={{ stroke: '#F05A28', strokeWidth: 1, strokeDasharray: '4 2' }}
-              />
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke="#F05A28"
-                strokeWidth={2}
-                fill="url(#evolGrad)"
-                dot={false}
-                activeDot={{ r: 4, fill: '#F05A28', stroke: '#fff', strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* ── 2. Donut por categoría ── */}
-      <div className={TOP_CARD}>
+      {/* Gasto por categoría */}
+      <div style={{ ...MOD, minHeight: '300px' }} className="flex flex-col">
         <div className="mb-3">
-          <h2 className="text-sm font-semibold text-[#0C0C0A]">Por categoría</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Distribución del gasto</p>
+          <h2 className="text-sm font-semibold text-[#0C0C0A]">Gasto por categoría</h2>
+          <p className="text-[11.8px] text-[#9CA3AF] mt-0.5">Distribución del gasto en software</p>
         </div>
 
         {isEmpty || donutData.length === 0 ? (
@@ -206,30 +289,27 @@ export default function SpendChart({ tools, onAddTool }: Props) {
             description="El desglose por categoría aparecerá aquí cuando añadas herramientas."
           />
         ) : (
-          <div className="flex gap-4 flex-1 min-h-0">
-
-            {/* Izquierda: leyenda */}
-            <div className="flex flex-col justify-center gap-3 min-w-0 flex-1">
-              <div className="flex flex-col gap-2.5">
-                {donutData.map((entry) => {
-                  const pct = donutTotal > 0 ? Math.round((entry.value / donutTotal) * 100) : 0
-                  return (
-                    <div key={entry.name} className="flex items-center gap-2">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: entry.color }}
-                      />
-                      <span className="text-xs text-gray-500 flex-1 truncate">{entry.name}</span>
-                      <span className="text-xs font-semibold text-[#0C0C0A] tabular-nums">{pct}%</span>
-                    </div>
-                  )
-                })}
-              </div>
+          <div className="flex gap-4 flex-1 min-h-0 items-center">
+            {/* Legend */}
+            <div className="flex flex-col justify-center gap-3 flex-1 min-w-0">
+              {donutData.map((entry) => {
+                const pct = donutTotal > 0 ? Math.round((entry.value / donutTotal) * 100) : 0
+                return (
+                  <div key={entry.name} className="flex items-center gap-2">
+                    <span
+                      className="shrink-0 rounded-full"
+                      style={{ width: '11px', height: '11px', backgroundColor: entry.color }}
+                    />
+                    <span className="text-sm text-[#6B7280] flex-1 truncate">{entry.name}</span>
+                    <span className="text-sm font-semibold text-[#0C0C0A] tabular-nums">{pct}%</span>
+                  </div>
+                )
+              })}
             </div>
 
-            {/* Derecha: donut grande */}
-            <div className="w-[148px] shrink-0 flex items-center justify-center">
-              <ResponsiveContainer width="100%" height={148}>
+            {/* Donut */}
+            <div className="shrink-0" style={{ width: '180px', height: '180px' }}>
+              <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Tooltip
                     content={(p) => {
@@ -246,15 +326,12 @@ export default function SpendChart({ tools, onAddTool }: Props) {
                   />
                   <Pie
                     data={donutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={42}
-                    outerRadius={68}
+                    cx="50%" cy="50%"
+                    innerRadius={54} outerRadius={84}
                     paddingAngle={donutData.length > 1 ? 3 : 0}
                     dataKey="value"
                     strokeWidth={0}
-                    startAngle={90}
-                    endAngle={-270}
+                    startAngle={90} endAngle={-270}
                     isAnimationActive={false}
                   >
                     {donutData.map((entry, i) => (
@@ -264,62 +341,77 @@ export default function SpendChart({ tools, onAddTool }: Props) {
                 </PieChart>
               </ResponsiveContainer>
             </div>
-
           </div>
         )}
       </div>
 
-    </div>{/* fin grid 50/50 */}
-
-    {/* ── Fila 2: Top 5 herramientas (ancho completo) ── */}
-    <div className={`${CARD}`}>
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-[#0C0C0A]">Top herramientas</h2>
-        <p className="text-xs text-gray-400 mt-0.5">Por coste mensual</p>
-      </div>
-
-      {isEmpty || top5.length === 0 ? (
-        <EmptyState
-          icon={<LayoutGrid size={28} />}
-          title="No hay herramientas todavía"
-          description="Añade tu primera herramienta para ver el ranking de costes."
-          action={
-            onAddTool && (
-              <button
-                onClick={onAddTool}
-                className="mt-1 bg-[#F05A28] text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-[#d94e20] transition-colors"
-              >
-                Añadir herramienta
-              </button>
-            )
-          }
-        />
-      ) : (
-        <div className="flex flex-col divide-y divide-gray-100">
-          {top5.map((tool) => {
-            const pct = (Number(tool.monthly_cost) / maxCost) * 100
-            return (
-              <div key={tool.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <ToolLogo name={tool.name} size="sm" />
-                <div className="w-40 shrink-0">
-                  <p className="text-sm font-semibold text-[#0C0C0A] truncate leading-tight">{tool.name}</p>
-                  <p className="text-xs text-gray-400 truncate leading-tight mt-0.5">{tool.category}</p>
-                </div>
-                <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${pct}%`, backgroundColor: '#F05A28' }}
-                  />
-                </div>
-                <span className="text-sm font-semibold text-[#0C0C0A] tabular-nums shrink-0 w-24 text-right">
-                  {formatCurrency(Number(tool.monthly_cost))}/mes
-                </span>
-              </div>
-            )
-          })}
+      {/* Herramientas críticas */}
+      <div style={{ ...MOD, minHeight: '300px' }} className="flex flex-col">
+        <div className="mb-3">
+          <h2 className="text-sm font-semibold text-[#0C0C0A]">Herramientas críticas</h2>
+          <p className="text-[11.8px] text-[#9CA3AF] mt-0.5">Revisa el apartado de insights para ver más detalle</p>
         </div>
-      )}
-    </div>
+
+        {isEmpty || criticalTools.length === 0 ? (
+          /* Empty state: Homer image, no text */
+          <div className="flex flex-1 items-center justify-center">
+            <Image
+              src="/empty-state.png"
+              alt=""
+              width={200}
+              height={140}
+              style={{ objectFit: 'contain', maxWidth: '100%', maxHeight: '200px' }}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {criticalTools.map(({ tool, label }, i) => {
+              const ratio = tool.total_licenses > 0 ? tool.active_users / tool.total_licenses : 0
+              const pct = Math.round(ratio * 100)
+              const barColor = label === 'Crítica' ? '#EF4444' : '#FB923C'
+              const isLast = i === criticalTools.length - 1
+
+              return (
+                <div
+                  key={tool.id}
+                  className="flex items-center justify-between px-5 py-4"
+                  style={{ borderBottom: isLast ? 'none' : '1px solid #EEEEEE' }}
+                >
+                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                    <ToolLogo name={tool.name} size="sm" />
+                    <span className="text-sm font-semibold text-[#0C0C0A] truncate">{tool.name}</span>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 flex-1 min-w-0 px-2">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-sm font-medium text-[#0C0C0A]">
+                        {tool.active_users}/{tool.total_licenses}
+                      </span>
+                      <span className="text-[11.8px] text-[#9CA3AF]">{pct}%</span>
+                    </div>
+                    <div
+                      className="rounded-full overflow-hidden"
+                      style={{ width: '112px', height: '6px', backgroundColor: '#F3F4F6' }}
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${pct}%`, backgroundColor: barColor }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end flex-1">
+                    <span className="text-sm font-bold text-[#0C0C0A]">
+                      {formatCurrency(Number(tool.monthly_cost))}
+                    </span>
+                    <span className="text-xs font-normal text-[#9CA3AF]">mensual</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
     </div>
   )

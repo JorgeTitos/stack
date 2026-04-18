@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { FileText } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Company } from '@/types'
-import Sidebar from '@/components/layout/Sidebar'
+import AppShell from '@/components/layout/AppShell'
 import UpgradeModal from '@/components/modals/UpgradeModal'
 
 export default function ResumenPage() {
@@ -37,17 +37,15 @@ export default function ResumenPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8F7F4]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F6F4]">
         <div className="w-5 h-5 border-2 border-[#F05A28] border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8F7F4]">
-      <Sidebar company={company} onUpgradeClick={() => setUpgradeOpen(true)} />
-
-      <main className="flex-1 flex items-center justify-center px-8 py-8">
+    <AppShell company={company} onUpgradeClick={() => setUpgradeOpen(true)} onAddTool={() => setUpgradeOpen(true)}>
+      <main className="flex items-center justify-center px-8 py-8">
         <div className="text-center max-w-sm">
           <div className="w-16 h-16 bg-[#FFF3EE] rounded-2xl flex items-center justify-center mx-auto mb-6">
             <FileText size={28} className="text-[#F05A28]" />
@@ -72,6 +70,6 @@ export default function ResumenPage() {
       </main>
 
       {upgradeOpen && <UpgradeModal onClose={() => setUpgradeOpen(false)} />}
-    </div>
+    </AppShell>
   )
 }

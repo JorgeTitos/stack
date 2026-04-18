@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Company } from '@/types'
-import Sidebar from '@/components/layout/Sidebar'
+import SettingsShell from '@/components/layout/SettingsShell'
 import UpgradeModal from '@/components/modals/UpgradeModal'
 
 const inputClass =
@@ -26,13 +26,8 @@ export default function CompanyPage() {
   useEffect(() => { loadData() }, [])
 
   const loadData = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      router.push('/auth')
-      return
-    }
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { router.push('/auth'); return }
 
     const { data: companyData } = await supabase
       .from('companies')
@@ -40,10 +35,7 @@ export default function CompanyPage() {
       .eq('owner_user_id', user.id)
       .single()
 
-    if (!companyData) {
-      router.push('/onboarding')
-      return
-    }
+    if (!companyData) { router.push('/onboarding'); return }
 
     setCompany(companyData)
     setName(companyData.name)
@@ -78,72 +70,55 @@ export default function CompanyPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8F7F4]">
-      <Sidebar company={company} onUpgradeClick={() => setUpgradeOpen(true)} />
+    <SettingsShell company={company} onUpgradeClick={() => setUpgradeOpen(true)}>
+      <main>
+        <h1
+          className="text-2xl font-bold text-[#0C0C0A] mb-8"
+          style={{ fontFamily: 'var(--font-fraunces)' }}
+        >
+          Compañía
+        </h1>
 
-      <main className="flex-1 px-8 py-8">
-        <div className="max-w-lg">
-          <div className="mb-8">
-            <h1
-              className="text-2xl font-bold text-[#0C0C0A]"
-              style={{ fontFamily: 'var(--font-fraunces)' }}
-            >
-              Compañía
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Información y configuración de tu empresa
-            </p>
-          </div>
+        <div className="flex flex-col gap-8" style={{ maxWidth: '420px' }}>
+          <div className="flex flex-col gap-6">
+            <h2 className="text-sm font-semibold text-[#0C0C0A]">Información general</h2>
 
-          <div className="flex flex-col gap-4">
-            <div className="bg-white border border-gray-100 rounded-xl p-6">
-              <h2 className="text-sm font-semibold text-gray-700 mb-5">
-                Información general
-              </h2>
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-medium text-gray-700">
-                    Nombre de la empresa
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-medium text-gray-700">
-                    Número de empleados
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={employees}
-                    onChange={(e) => setEmployees(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <button
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="bg-[#F05A28] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#d94e20] disabled:opacity-50 transition-colors"
-                  >
-                    {saving
-                      ? 'Guardando...'
-                      : saved
-                      ? '¡Guardado!'
-                      : 'Guardar cambios'}
-                  </button>
-                </div>
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-[#374151]">Nombre de la empresa</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => { setName(e.target.value); setSaved(false) }}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-[#374151]">Número de empleados</label>
+              <input
+                type="number"
+                min="1"
+                value={employees}
+                onChange={(e) => { setEmployees(e.target.value); setSaved(false) }}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="px-5 py-2.5 text-white text-sm font-medium rounded-lg hover:opacity-90 disabled:opacity-50 transition-colors"
+                style={{ backgroundColor: saved ? '#16a34a' : '#F05A28' }}
+              >
+                {saving ? 'Guardando...' : saved ? '¡Guardado!' : 'Guardar cambios'}
+              </button>
             </div>
           </div>
         </div>
       </main>
 
       {upgradeOpen && <UpgradeModal onClose={() => setUpgradeOpen(false)} />}
-    </div>
+    </SettingsShell>
   )
 }
